@@ -2,7 +2,24 @@ const express = require("express");
 const file = express();
 const multer = require("multer");
 const storage = multer.memoryStorage();
-const upload = multer({ storage: storage });
+const upload = multer({
+  storage: storage,
+  limits: { fileSize: 100 * 1024 * 1024 },
+});
+
+function handleUploadError(err, req, res, next) {
+  if (!(err instanceof multer.MulterError)) {
+    return next(err);
+  }
+
+  req.flash(
+    "error",
+    err.code === "LIMIT_FILE_SIZE"
+      ? "The file exceeds the 100 MB upload limit"
+      : "The uploaded file could not be processed",
+  );
+  return res.redirect("/dashboard");
+}
 const cloudinary = require("cloudinary").v2;
 const { isAuthenticated } = require("../middleware/authMiddleware");
 const {
@@ -31,6 +48,7 @@ const uploadFileValidators = validateUploadFile();
 file.post(
   "/upload",
   upload.single("archivo"),
+  handleUploadError,
   [...uploadFileValidators],
   fileController.uploadFile,
 );

@@ -1,15 +1,21 @@
 const { body, param } = require("express-validator");
 
+const MAX_INT = 2147483647;
+
 function validateId() {
-  return [param("file_id").trim().isInt({ min: 1 }).withMessage("Invalid id")];
+  return [
+    param("file_id")
+      .trim()
+      .isInt({ min: 1, max: MAX_INT })
+      .withMessage("Invalid id"),
+  ];
 }
 
 function validateUpdateFile() {
   return [
     body("file_id")
-      .optional({ values: "falsy" })
       .trim()
-      .isInt({ min: 1 })
+      .isInt({ min: 1, max: MAX_INT })
       .withMessage("Invalid id"),
     body("file_name")
       .isString()
@@ -26,7 +32,10 @@ function validateUpdateFile() {
 
 function validateShareFile() {
   return [
-    body("file_id").trim().isInt({ min: 1 }).withMessage("Invalid id"),
+    body("file_id")
+      .trim()
+      .isInt({ min: 1, max: MAX_INT })
+      .withMessage("Invalid id"),
     body("expiration_days")
       .trim()
       .isInt({ min: 1, max: 30 })
@@ -39,7 +48,7 @@ function validateUploadFile() {
     body("folder_id")
       .optional({ values: "falsy" })
       .trim()
-      .isInt({ min: 1 })
+      .isInt({ min: 1, max: MAX_INT })
       .withMessage("Invalid id"),
   ];
 }

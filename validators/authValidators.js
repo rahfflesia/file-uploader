@@ -11,9 +11,9 @@ function validateSignUp() {
       .withMessage("The first name cannot be empty")
       .isAlpha("es-ES", { ignore: " " })
       .withMessage("The first name can only containt letters and whitespace")
-      .isLength({ min: 2, max: 512 })
+      .isLength({ min: 2, max: 255 })
       .withMessage(
-        "The first name length must be between 2 and 512 characters",
+        "The first name length must be between 2 and 255 characters",
       ),
     body("last_name")
       .isString()
@@ -23,8 +23,8 @@ function validateSignUp() {
       .withMessage("The last name cannot be empty")
       .isAlpha("es-ES", { ignore: " " })
       .withMessage("The last name can only contain letters and whitespace")
-      .isLength({ min: 2, max: 512 })
-      .withMessage("The last name length must be between 2 and 512 characters"),
+      .isLength({ min: 2, max: 255 })
+      .withMessage("The last name length must be between 2 and 255 characters"),
     body("email")
       .isString()
       .withMessage("The email must be a string")
@@ -33,8 +33,8 @@ function validateSignUp() {
       .withMessage("The email cannot be empty")
       .isEmail()
       .withMessage("Invalid email")
-      .isLength({ min: 4, max: 320 })
-      .withMessage("The email length must be between 4 and 320 characters")
+      .isLength({ min: 4, max: 254 })
+      .withMessage("The email length must be between 4 and 254 characters")
       .custom(async (email) => {
         const user = await User.findUserByEmail(email);
 
@@ -76,8 +76,8 @@ function validateLogIn() {
       .withMessage("The email cannot be empty")
       .isEmail()
       .withMessage("The email must be a valid one, example: mail@domain.com")
-      .isLength({ min: 4, max: 320 })
-      .withMessage("The email length must be between 4 and 320 characters"),
+      .isLength({ min: 4, max: 254 })
+      .withMessage("The email length must be between 4 and 254 characters"),
     body("password")
       .isString()
       .withMessage("The password must be a string")

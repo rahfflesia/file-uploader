@@ -1,5 +1,28 @@
 const { param, body, query } = require("express-validator");
 
+const MAX_INT = 2147483647;
+
+function validateFolderName() {
+  return body("folder_name")
+    .isString()
+    .withMessage("The folder name must be a string")
+    .bail()
+    .trim()
+    .notEmpty()
+    .withMessage("The folder name cannot be empty")
+    .bail()
+    .isLength({ min: 1, max: 128 })
+    .withMessage("The folder name must be between 1 and 128 characters")
+    .bail()
+    .custom(
+      (name) =>
+        name !== "." && name !== ".." && !/[\\/\u0000-\u001f]/.test(name),
+    )
+    .withMessage(
+      "The folder name cannot contain path separators or control characters",
+    );
+}
+
 function validateGetSharedFolder() {
   return [
     query("q")
@@ -30,32 +53,18 @@ function validateCreateFolder() {
   return [
     body("parent_folder_id")
       .optional({ values: "falsy" })
-      .bail()
-      .isInt({ min: 1 })
+      .trim()
+      .isInt({ min: 1, max: MAX_INT })
       .withMessage("The parent folder id must be a positive integer")
-      .bail()
-      .trim()
-      .notEmpty()
-      .withMessage("The parent folder id cannot be empty"),
-    body("folder_name")
-      .isString()
-      .withMessage("The folder name must be a string")
-      .bail()
-      .trim()
-      .notEmpty()
-      .withMessage("The folder name cannot be empty")
-      .bail()
-      .isLength({ min: 1, max: 128 })
-      .withMessage(
-        "The folder name length must be between 1 and 128 characters",
-      ),
+      .bail(),
+    validateFolderName(),
   ];
 }
 
 function validateGetFolderFiles() {
   return [
     param("folder_id")
-      .isInt({ min: 1 })
+      .isInt({ min: 1, max: MAX_INT })
       .withMessage("Invalid folder id")
       .bail()
       .trim()
@@ -76,7 +85,7 @@ function validateGetFolderFiles() {
 function validateDeleteFolder() {
   return [
     param("folder_id")
-      .isInt({ min: 1 })
+      .isInt({ min: 1, max: MAX_INT })
       .withMessage("Invalid folder id")
       .bail()
       .trim()
@@ -95,7 +104,7 @@ function validateShareFolder() {
       .notEmpty()
       .withMessage("The expiration days cannot be empty"),
     body("folder_id")
-      .isInt({ min: 1 })
+      .isInt({ min: 1, max: MAX_INT })
       .withMessage("Invalid folder id")
       .bail()
       .trim()
@@ -106,24 +115,19 @@ function validateShareFolder() {
 
 function validateUpdateFolder() {
   return [
-    body("folder_id").trim().isInt({ min: 1 }).withMessage("Invalid id").bail(),
-    body("folder_name")
-      .isString()
-      .withMessage("The folder name must be a string")
-      .bail()
+    body("folder_id")
       .trim()
-      .notEmpty()
-      .withMessage("The folder name cannot be empty")
-      .bail()
-      .isLength({ min: 1, max: 128 })
-      .withMessage("The folder name must be between 1 and 128 characters"),
+      .isInt({ min: 1, max: MAX_INT })
+      .withMessage("Invalid id")
+      .bail(),
+    validateFolderName(),
   ];
 }
 
 function validateUpdateFolderView() {
   return [
     param("folder_id")
-      .isInt({ min: 1 })
+      .isInt({ min: 1, max: MAX_INT })
       .withMessage("Invalid id")
       .bail()
       .trim()
@@ -135,7 +139,7 @@ function validateUpdateFolderView() {
 function validateDownloadFolder() {
   return [
     param("folder_id")
-      .isInt({ min: 1 })
+      .isInt({ min: 1, max: MAX_INT })
       .withMessage("Invalid id")
       .bail()
       .trim()

@@ -38,7 +38,7 @@ async function deleteFile(req, res, next) {
 
     if (userId !== file.user_id) {
       req.flash("error", "You don't have the permissions to delete this file");
-      return res.redirect();
+      return res.redirect(dashboardRoute);
     }
 
     const deletedFile = await File.deleteFile(fileId);
@@ -160,6 +160,19 @@ async function updateFileName(req, res, next) {
     }
 
     const data = matchedData(req);
+    const file = await File.getFileDetails(data.file_id);
+    const userId = req.session.passport.user;
+
+    if (!file) {
+      req.flash("error", "No file found");
+      return res.redirect(dashboardRoute);
+    }
+
+    if (userId !== file.user_id) {
+      req.flash("error", "You don't have the permissions to update this file");
+      return res.redirect(dashboardRoute);
+    }
+
     const updatedFile = await File.updateFileName(data);
 
     if (updatedFile.folder_id === null) {
@@ -208,6 +221,19 @@ async function shareFile(req, res, next) {
 
     const reqData = matchedData(req);
     const fileId = reqData.file_id;
+    const file = await File.getFileDetails(fileId);
+    const userId = req.session.passport.user;
+
+    if (!file) {
+      req.flash("error", "No file was found");
+      return res.redirect(dashboardRoute);
+    }
+
+    if (userId !== file.user_id) {
+      req.flash("error", "You can't share this file");
+      return res.redirect(dashboardRoute);
+    }
+
     const fileHistory = await File.getSharedFileHistory(fileId);
 
     if (isSharedFile(fileHistory)) {
@@ -263,6 +289,21 @@ async function uploadFile(req, res, next) {
 
     const data = matchedData(req);
     const folderId = data.folder_id ? parseInt(data.folder_id) : null;
+    const originalName = req.file.originalname;
+
+    if (
+      typeof originalName !== "string" ||
+      originalName.trim().length === 0 ||
+      Array.from(originalName).length > 512 ||
+      originalName === "." ||
+      originalName === ".." ||
+      /[\\/\u0000-\u001f]/.test(originalName)
+    ) {
+      req.flash("error", "Invalid file name");
+      return res.redirect(
+        folderId ? `/folder/files/${folderId}` : dashboardRoute,
+      );
+    }
 
     if (folderId) {
       const folder = await Folder.getFolder(folderId);
@@ -310,13 +351,13 @@ async function uploadFile(req, res, next) {
     });
 
     const fileExtension =
-      path.extname(req.file.originalname) !== "" &&
-      path.extname(req.file.originalname) !== "."
-        ? path.extname(req.file.originalname).replace(".", "").toUpperCase()
+      path.extname(originalName) !== "" &&
+      path.extname(originalName) !== "."
+        ? path.extname(originalName).replace(".", "").toUpperCase()
         : null;
 
     const fileData = {
-      file_name: req.file.originalname,
+      file_name: originalName,
       url: result.secure_url,
       folder_id: folderId,
       cloudinary_public_id: result.public_id,

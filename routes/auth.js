@@ -2,6 +2,7 @@ const express = require("express");
 const auth = express();
 const passport = require("passport");
 const LocalStrategy = require("passport-local").Strategy;
+const { validationResult } = require("express-validator");
 const User = require("../models/User");
 const bcrypt = require("bcrypt");
 
@@ -61,6 +62,16 @@ const loginValidators = validateLogIn();
 auth.post(
   "/log-in",
   [...loginValidators],
+  (req, res, next) => {
+    const result = validationResult(req);
+
+    if (!result.isEmpty()) {
+      req.flash("error", result.array());
+      return res.redirect("/auth/log-in");
+    }
+
+    next();
+  },
   passport.authenticate("local", {
     successRedirect: "/dashboard",
     failureRedirect: "/auth/log-in",

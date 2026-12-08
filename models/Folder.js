@@ -364,19 +364,25 @@ class Folder {
     });
   }
 
-  static async getRootFolderId (folderId) {
-    const idToSearch = parseInt(folderId);
+  static async getRootFolderId(folderId) {
+    let folder = await this.getFolder(folderId);
+    const visited = new Set();
 
-    let folder = await this.getFolder(idToSearch);
-    let parentFolderId = null;
+    while (folder) {
+      if (visited.has(folder.folder_id)) {
+        throw new Error("Cycle detected in folder hierarchy");
+      }
 
-    while(folder.parent_folder_id !== null) {
+      visited.add(folder.folder_id);
+
+      if (folder.parent_folder_id === null) {
+        return folder.folder_id;
+      }
+
       folder = await this.getFolder(folder.parent_folder_id);
     }
 
-    parentFolderId = folder.folder_id;
-
-    return parentFolderId;
+    throw new Error("Folder hierarchy contains a missing folder");
   }
 }
 

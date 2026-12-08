@@ -44,6 +44,41 @@ async function recreateFolder(folderId, path, uuid) {
   }
 }
 
+async function downloadFolderArchive(folder, res) {
+  const size = await Folder.calculateSize(folder);
+
+  if (size < 1) {
+    return false;
+  }
+
+  const uuid = randomUUID();
+  await recreateFolder(folder.folder_id, "./", uuid);
+  await zip(`./${uuid}`, `./${uuid}.zip`);
+
+  res.download(`./${uuid}.zip`, `${folder.folder_name}.zip`, async (err) => {
+    if (err) {
+      console.error(err);
+      throw err;
+    }
+
+    rm(`./${uuid}`, { recursive: true }, (cleanupError) => {
+      if (cleanupError) {
+        console.error(cleanupError);
+        throw cleanupError;
+      }
+    });
+
+    rm(`./${uuid}.zip`, { recursive: false }, (cleanupError) => {
+      if (cleanupError) {
+        console.error(cleanupError);
+        throw cleanupError;
+      }
+    });
+  });
+
+  return true;
+}
+
 async function createFolder(req, res, next) {
   try {
     const result = validationResult(req);
@@ -62,10 +97,25 @@ async function createFolder(req, res, next) {
     }
 
     const data = matchedData(req);
+    const userId = req.session.passport.user;
+
+    if (parentFolderId !== null) {
+      const parentFolder = await Folder.getFolder(parentFolderId);
+
+      if (!parentFolder) {
+        req.flash("error", "Parent folder was not found");
+        return res.redirect(dashboardRoute);
+      }
+
+      if (parentFolder.user_id !== userId) {
+        req.flash("error", "You can't create a folder here");
+        return res.redirect(dashboardRoute);
+      }
+    }
 
     const folderData = {
       folder_name: data.folder_name,
-      user_id: req.session.passport.user,
+      user_id: userId,
       parent_folder_id: parentFolderId,
     };
 
@@ -240,6 +290,19 @@ async function shareFolder(req, res, next) {
     }
 
     const reqData = matchedData(req);
+    const folder = await Folder.getFolder(reqData.folder_id);
+    const userId = req.session.passport.user;
+
+    if (!folder) {
+      req.flash("error", "No folder was found");
+      return res.redirect(dashboardRoute);
+    }
+
+    if (folder.user_id !== userId) {
+      req.flash("error", "You can't share this folder");
+      return res.redirect(dashboardRoute);
+    }
+
     const folderHistory = await Folder.getFolderHistory(reqData.folder_id);
     const folderData = folderHistory[0];
 
@@ -450,10 +513,15 @@ async function updateFolderName(req, res, next) {
 
     const data = matchedData(req);
     const userId = req.session.passport.user;
-    const folder = await Folder.getFolder(userId);
+    const folder = await Folder.getFolder(data.folder_id);
+
+    if (!folder) {
+      req.flash("error", "No folder was found");
+      return res.redirect(dashboardRoute);
+    }
 
     if (userId !== folder.user_id) {
-      req.error("error", "You cannot update this folder");
+      req.flash("error", "You cannot update this folder");
       return res.redirect(dashboardRoute);
     }
 
@@ -489,9 +557,13 @@ async function downloadFolder(req, res, next) {
       return res.redirect(dashboardRoute);
     }
 
-    const size = await Folder.calculateSize(folder);
+    if (folder.user_id !== req.session.passport.user) {
+      req.flash("error", "You don't have access to this resource");
+      return res.redirect(dashboardRoute);
+    }
 
-    if (size < 1) {
+    const wasDownloaded = await downloadFolderArchive(folder, res);
+    if (!wasDownloaded) {
       req.flash("error", "An empty folder cannot be downloaded");
       return res.redirect(
         folder.parent_folder_id
@@ -499,32 +571,6 @@ async function downloadFolder(req, res, next) {
           : dashboardRoute,
       );
     }
-
-    const uuid = randomUUID();
-    await recreateFolder(folderId, "./", uuid);
-    await zip(`./${uuid}`, `./${uuid}.zip`);
-
-    res.download(`./${uuid}.zip`, `${folder.folder_name}.zip`, async (err) => {
-      if (err) {
-        console.error(err);
-        throw err;
-      }
-
-      // Delete folders after the download
-      rm(`./${uuid}`, { recursive: true }, (err) => {
-        if (err) {
-          console.error(err);
-          throw err;
-        }
-      });
-
-      rm(`./${uuid}.zip`, { recursive: false }, (err) => {
-        if (err) {
-          console.error(err);
-          throw err;
-        }
-      });
-    });
   } catch (err) {
     next(err);
   }
@@ -552,7 +598,18 @@ async function downloadSharedFolder(req, res, next) {
       return res.redirect("/expired-link");
     }
 
-    res.redirect(`/folder/download/${folder.folder_id}`);
+    const folderData = await Folder.getFolder(folder.folder_id);
+
+    if (!folderData) {
+      req.flash("error", "No folder found");
+      return res.redirect(dashboardRoute);
+    }
+
+    const wasDownloaded = await downloadFolderArchive(folderData, res);
+    if (!wasDownloaded) {
+      req.flash("error", "An empty folder cannot be downloaded");
+      return res.redirect(`/folder/share/${uuid}`);
+    }
   } catch (err) {
     next(err);
   }
